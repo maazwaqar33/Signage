@@ -33,25 +33,3 @@ updates:
       # once a newer release passes those tests.
       - dependency-name: "better-sqlite3"
         versions: [">=13.1.0"]
-
-  # Base images are pinned by digest (Dockerfile, Dockerfile.embedded, docker/updater). Without this
-  # a pinned digest would never pick up a patched node:22-slim.
-  #
-  # ⚠️ NO MAJOR VERSIONS. node 20 -> 26 arrived this way and was merged; it put Docker on a different
-  # Node from production and CI. Moving Node is a migration (prod's nodesource repo, every CI pin,
-  # the installers), and docker:N-cli talks to the HOST's daemon, so its floor is the customer's
-  # Docker. Both are decided by hand.
-  - package-ecosystem: docker
-    directories: ["/", "/docker/updater", "/docker/go2rtc-vp8"]
-    schedule:
-      interval: weekly
-    # GitHub's default cooldown held back node 22.24.0 (a security release) on the 12-09 run, so
-    # Node images are proposed on the first weekly run after they publish. Other images keep a delay.
-    cooldown:
-      default-days: 3
-      exclude: ["node"]
-    ignore:
-      - dependency-name: "node"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "docker"
-        update-types: ["version-update:semver-major"]

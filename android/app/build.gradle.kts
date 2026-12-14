@@ -3,6 +3,21 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val liveLabCa = providers.environmentVariable("ST_ANDROID_LAB_CA_FILE").orNull
+val liveLabCaResources = layout.buildDirectory.dir("generated/liveLabCa/res")
+if (liveLabCa != null) {
+    val ca = file(liveLabCa)
+    require(ca.isFile && ca.readText().startsWith("-----BEGIN CERTIFICATE-----")) {
+        "ST_ANDROID_LAB_CA_FILE must point to the public lab CA certificate in PEM format"
+    }
+    val copyLiveLabCa by tasks.registering(Copy::class) {
+        from(ca)
+        rename { "st_live_lab_ca.pem" }
+        into(liveLabCaResources.map { it.dir("raw") })
+    }
+    tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(copyLiveLabCa) }
+}
+
 android {
     namespace = "com.remotedisplay.player"
     compileSdk = 34
@@ -64,8 +79,9 @@ android {
 
     buildTypes {
         debug {
+            if (liveLabCa != null) applicationIdSuffix = ".lab"
             signingConfig = signingConfigs.getByName(
-                if (System.getenv("ST_ANDROID_DEBUG_SIGNING") == "1") "debug" else "release"
+                if (liveLabCa != null || System.getenv("ST_ANDROID_DEBUG_SIGNING") == "1") "debug" else "release"
             )
         }
         release {
@@ -103,6 +119,13 @@ android {
     // at build (the single source of truth — same .glsl the web bundle + Tizen build assemble from),
     // so the native compositor can't drift from the other players. See copyTransitionShaders below.
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/transitionAssets"))
+    if (liveLabCa != null) {
+        sourceSets.getByName("debug").apply {
+            manifest.srcFile("src/liveLab/AndroidManifest.xml")
+            res.srcDir("src/liveLab/res")
+            res.srcDir(liveLabCaResources)
+        }
+    }
 }
 
 dependencies {

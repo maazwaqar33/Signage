@@ -633,7 +633,9 @@ plane. Each is marked ❓ above and needs hardware.
 ## Ant Media Live Broadcast
 
 Live Broadcast uses the existing widget renderer on the modern browser and upstream Android player.
-It is separately gated from existing HLS and RTSP items. Its browser playback was tested using the
-simulated profile. Android WebView compatibility, zones on physical devices and older APK support are
-acceptance items. Native Linux, macOS, Windows and non-Android TV packages are outside the initial
-support scope. The public view link omits the device's playback capability.
+It is separately gated from existing HLS and RTSP items. Browser tests cover the simulated profile
+and the [local WebRTC demo](../LOCAL_SETUP.md), which sends synthetic video between two peer
+connections inside the player. The demo requires `RTCPeerConnection` and canvas capture. Android
+WebView compatibility, zones on physical devices and older APK support are acceptance items. Native
+Linux, macOS, Windows and non-Android TV player packages are outside the initial support scope.
+The public view link omits the device's playback capability.

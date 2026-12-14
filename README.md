@@ -189,21 +189,20 @@ a kiosk and it has not been certified on hardware; see [docs/vega-player.md](doc
 - SQLite (bundled via `better-sqlite3`; no separate install needed — `npm install` handles the native bindings)
 - **ffmpeg** (optional but recommended) — powers video thumbnails and duration extraction
   (`sudo apt-get install ffmpeg` / `brew install ffmpeg`). Without it, videos upload and
-  play fine but show no thumbnail in the content library. The Docker image includes it.
+  play fine but show no thumbnail in the content library.
   The server logs a `[MEDIA]` line at startup telling you whether it was found, and
   backfills missing thumbnails automatically once ffmpeg appears after a restart.
 - **Chromium, Xvfb and PulseAudio** (optional) — only for Broadcast view's stream out and recording.
-  The Docker image does not include them; see [Broadcast streaming in Docker](docs/broadcast-docker.md)
-  for the small "-av" image that adds them, or install them on the host for a systemd install.
+  Install them on the Linux host when using Broadcast view.
 
 ### Quick Start
 
-**Docker** is the simplest way to run it: see [Running ScreenTinker with Docker](docs/docker.md) for compose, HTTPS, the Android APK, backups and upgrades. From source:
+Install directly on Linux. For HTTPS and the Android phone lab, follow [Local setup](LOCAL_SETUP.md).
 
 ```bash
-git clone https://github.com/screentinker/screentinker.git
-cd screentinker/server
-npm install
+git clone https://github.com/maazwaqar33/Signage.git
+cd Signage/server
+npm ci
 SELF_HOSTED=true npm start
 ```
 
@@ -437,10 +436,7 @@ Per-org ICE (STUN/TURN) set in the dashboard overrides `GO2RTC_STUN_URLS` / `GO2
 video rejected and no frames flow. Every browser and virtually every real phone
 offers H264, so this is invisible in practice — the one environment it bites is the
 **Android emulator** (its lone H264 codec is a software encoder libwebrtc excludes,
-so it offers VP8/VP9/AV1 only). If you need to publish from such a device, build the
-VP8/VP9-capable image in [`docker/go2rtc-vp8/`](docker/go2rtc-vp8/README.md) (a
-one-function patch adding VP8/VP9 to the receive set) and use it in place of
-`alexxit/go2rtc`. Real hardware does not need it.
+so it offers VP8/VP9/AV1 only). Use a physical device with an H264 encoder to test publishing to go2rtc.
 
 #### Stripe (Billing)
 

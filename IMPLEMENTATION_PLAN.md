@@ -6,7 +6,7 @@
    official browser SDK using the existing ScreenTinker widget transport.
 2. **Completed**
 
-   Added the scoped content and preview APIs, profile configuration, retry lifecycle, bounded HLS probe,
+   Added the native Linux lab and scoped content and preview APIs, profile configuration, retry lifecycle, bounded HLS probe,
    optional image fallback, centralized playback reports and additive SQLite migration.
 3. **Verified locally**
 

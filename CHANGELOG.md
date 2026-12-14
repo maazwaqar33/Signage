@@ -1,5 +1,10 @@
 # Changelog
 
+## Linux mobile lab
+
+- Replaced container build and deployment files with a native Linux HTTPS lab.
+- Added approved Ant Media URL import and a separately installable Android lab build.
+
 ## Live Broadcast development branch
 
 - Added Ant Media Live Broadcast content, draft preview, HLS checks and fleet playback diagnostics.

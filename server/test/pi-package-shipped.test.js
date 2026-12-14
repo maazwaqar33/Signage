@@ -18,21 +18,8 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..');
-const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8');
+const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').replace(/\r\n/g, '\n');
 const VERSION = read('VERSION').trim();
-
-test('the Docker image builds the package and puts it where /download/pi looks', () => {
-  const df = read('Dockerfile');
-  assert.match(df, /AS pi-deb\b/, 'a pi-deb build stage');
-  assert.match(df, /RUN [^\n]*native\/packaging\/linux\/build-deb\.sh/, 'the stage runs build-deb.sh');
-  assert.match(df, /COPY --from=pi-deb \/build\/native\/dist\/ \/app\/native\/dist\//);
-  // lib/package-cache.js resolves <repo>/native/dist from server/lib; in the image that is /app.
-  assert.equal(path.posix.join('/app/server/lib', '..', '..', 'native', 'dist'), '/app/native/dist');
-  const ignore = read('.dockerignore').split('\n').map((l) => l.trim());
-  for (const p of ['native', 'native/', 'shared', 'shared/', 'VERSION']) {
-    assert.ok(!ignore.includes(p), `.dockerignore must not drop ${p}: the stage copies it`);
-  }
-});
 
 test('upgrade.sh builds it for the release it checked out, after npm ci, and never fails on it', () => {
   const s = read('scripts/upgrade.sh');

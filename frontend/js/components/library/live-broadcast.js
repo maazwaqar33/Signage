@@ -2,6 +2,7 @@ import { api } from '../../api.js';
 import { esc } from '../../utils.js';
 import { t } from '../../i18n.js';
 import { openDialog } from './dialog.js';
+import { resolveAntMediaLink } from './ant-media-link.js';
 
 const endpoint = '/live-broadcasts';
 const defaults = { protocol: 'auto', display: 'fit', audio: false, volume: 100,
@@ -32,6 +33,11 @@ function mount(dialog, options, settings, actions) {
   const imageChoices = options.fallbackImages.map(image => option(image.id, image.filename)).join('');
   dialog.body.innerHTML = `
     <form class="lib-form">
+      <div class="lib-field" data-live-link-section>
+        <label for="stLiveLink">${esc(t('live_broadcast.link'))}</label>
+        <input class="input" id="stLiveLink" type="url" autocomplete="off" placeholder="https://ams.example.test/live/play.html?id=demo">
+        <button type="button" class="btn btn-secondary" data-live-apply-link>${esc(t('live_broadcast.apply_link'))}</button>
+      </div>
       <div class="lib-field">
         <label for="stLiveName">${esc(t('live_broadcast.name'))}</label>
         <input class="input" id="stLiveName" name="name" maxlength="160" required>
@@ -90,6 +96,7 @@ function mount(dialog, options, settings, actions) {
   for (const key of ['audio', 'reconnect', 'hlsFallback', 'adaptive']) field(key).checked = settings[key];
   if (!field('profileId').value) field('profileId').selectedIndex = 0;
   hide('[data-live-diagnostics]', !options.statsInterval);
+  hide('[data-live-link-section]', !options.profiles.some(profile => profile.origin));
   const currentProfile = () => options.profiles.find(profile => profile.id === field('profileId').value);
 
   function updateHls() {
@@ -117,6 +124,19 @@ function mount(dialog, options, settings, actions) {
   field('profileId').addEventListener('change', () => updateProfile());
   field('protocol').addEventListener('change', updateHls);
   field('hlsFallback').addEventListener('change', updateHls);
+  body.querySelector('[data-live-apply-link]').addEventListener('click', () => {
+    const input = body.querySelector('#stLiveLink');
+    const parsed = resolveAntMediaLink(input.value, options.profiles);
+    input.value = '';
+    if (parsed.error) {
+      status.textContent = t('live_broadcast.' + parsed.error);
+      return;
+    }
+    field('profileId').value = parsed.profileId;
+    updateProfile(parsed.application, 'webrtc');
+    field('streamId').value = parsed.streamId;
+    status.textContent = '';
+  });
   const read = () => ({
     name: field('name').value, profileId: field('profileId').value, application: field('application').value,
     streamId: field('streamId').value, protocol: field('protocol').value, display: field('display').value,

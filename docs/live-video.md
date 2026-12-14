@@ -191,11 +191,7 @@ H264 encoder and offers it. The one environment that does not is the **Android e
 H264 codec is a software OMX encoder that libwebrtc's `DefaultVideoEncoderFactory` excludes, so it
 offers VP8/VP9/AV1 only and stock go2rtc rejects it.
 
-If you need to publish from a device without an H264 encoder (emulator testing, or unusual hardware),
-build the **VP8/VP9-capable go2rtc** in [`docker/go2rtc-vp8/`](../docker/go2rtc-vp8/README.md) and
-use that image in place of `alexxit/go2rtc`. It adds VP8/VP9 to the receive set with a one-function
-patch. Caveat: a VP8/VP9 producer feeds only go2rtc's WebRTC consumers (which is what the dashboard
-live view uses); its RTSP/MP4/HLS/MSE outputs still require H264.
+Use a physical Android device with an H264 encoder to test publishing to go2rtc.
 
 `GET /api/devices/:id/live` reports `mode: "webrtc"` only when a publisher is **actually connected**
 (a go2rtc producer with a real `remote_addr`), not merely when the placeholder stream exists — so a

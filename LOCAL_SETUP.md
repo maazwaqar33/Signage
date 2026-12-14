@@ -1,66 +1,31 @@
-# Local development
+# Native Linux and Android phone lab
 
-Use the branch `feat/ant-media-live-broadcast`. The mock profile generates an animated clock in a
-browser canvas and feeds it into the same media element as the live player. It needs no Ant Media
-installation, media source, network path or license.
+Use a patched Node.js 22 release, OpenSSL, and an IPv4 address that the phone can reach on the same Wi-Fi or LAN. On Ubuntu or Debian, install the required tools with the distribution package manager. FFmpeg is useful for upload thumbnails and video metadata.
 
-## PowerShell quick start
-
-```powershell
-Set-Location F:\signage\server
-npm.cmd ci
-$env:SELF_HOSTED = 'true'
-$env:DATA_DIR = 'F:\signage\server\data\live-dev'
-$env:PORT = '3078'
-$env:APP_URL = 'http://127.0.0.1:3078'
-$env:ST_BIND_LOOPBACK = '1'
-$env:ST_DISABLE_GHCR_POLL = '1'
-$env:ST_LIVE_BROADCAST_MOCK = '1'
-$env:ST_LIVE_BROADCAST_STATS_SECONDS = '15'
-npm.cmd start
+```bash
+git clone https://github.com/maazwaqar33/Signage.git
+cd Signage
+(cd server && npm ci)
+LAB_IP=192.168.1.20
+bash scripts/live-lab.sh init "$LAB_IP"
+bash scripts/live-lab.sh run "$LAB_IP"
 ```
 
-Open `http://127.0.0.1:3078/app/`, register a dummy administrator and use the one-time setup code in
-the local console if prompted. In **Content Library → Add content → Live Broadcast** choose
-**Simulated broadcast**, application `live`, stream ID `demo` and a dummy name. Preview and save it.
-Add it to a dummy playlist, publish the playlist, and assign it to a dummy display paired from
-`http://127.0.0.1:3078/player`. The end-to-end test creates an isolated dummy workspace, device,
-broadcast, image and playlist automatically.
+Replace the example IP with the LAN IP of the computer running ScreenTinker. The lab listens on HTTPS port 3443 and creates its data and private certificate files under `$HOME/signage-live-lab/data`. The sample generates synthetic video locally and sends it through a WebRTC connection inside the player. It tests playback on the phone without contacting a media server. Use `ST_LAB_HTTPS_PORT` to change the port or `ST_LAB_DATA_DIR` to choose another isolated lab. On Windows with Ubuntu WSL, use WSL networking that can accept connections from the phone or forward only the lab HTTPS TCP port from the Windows LAN address.
 
-To seed a running lab with a mock-only profile, use the dummy administrator account that you
-registered and run this from `server/`. Every run creates a new labeled set of dummy objects.
+Open `https://LAB_IP:3443/app/` on the computer. Trust the public lab CA certificate `data/tls/lab-ca.pem` in your approved test browser trust store, and keep the CA private key on the lab server. To verify the endpoint without modifying a system trust store, run:
 
-```powershell
-$demo = Get-Credential -Message 'ScreenTinker dummy administrator'
-$env:ST_LIVE_DEMO_EMAIL = $demo.UserName
-$env:ST_LIVE_DEMO_PASSWORD = $demo.GetNetworkCredential().Password
-node live-broadcast/seed-demo.js http://127.0.0.1:3078
-Remove-Item Env:ST_LIVE_DEMO_EMAIL, Env:ST_LIVE_DEMO_PASSWORD
+```bash
+curl --cacert "$HOME/signage-live-lab/data/tls/lab-ca.pem" "https://$LAB_IP:3443/api/status"
 ```
 
-Use the private enrollment URL printed in your local terminal to open the assigned browser player.
+Register a dummy administrator before making the fresh lab available to other devices. In **Content Library**, select **Add content**, then **Live Broadcast**. Select **Local WebRTC demo**, application `live`, and stream ID `demo`. Save it, add it to a playlist, and publish the playlist. The end-to-end test provisions comparable dummy data. The optional `server/live-broadcast/seed-demo.js` creates the fixture against a loopback lab using the dummy administrator's `ST_LIVE_DEMO_EMAIL` and `ST_LIVE_DEMO_PASSWORD`. Set `NODE_EXTRA_CA_CERTS` to the public lab CA before using it over HTTPS.
 
-The source server runs SQLite migrations from an empty data directory on first boot. Use
-`ST_SQLITE_DRIVER=node` if the optional native SQLite driver cannot load. Test the feature on a
-currently patched Node release. The upstream Linux image is pinned in the repository Dockerfile.
+## Android phone
 
-## Compose with a trusted development certificate
+1. Install the [lab build](ANDROID_BUILD.md#phone-lab-build-with-a-private-ca). Its distinct package ID allows it to coexist with the regular app, and the build trusts the lab CA.
+2. Connect the phone to the same Wi-Fi or LAN. Open **ScreenTinker Lab** and enter `https://LAB_IP:3443` as the server URL. Pair it using the code shown in the app and claim the display in the dashboard.
+3. Assign the published playlist to the paired display. Confirm the sample plays, then use a hosted Ant Media playback link when available. The stream ID must be live when you test. [Ant Media public demos](https://docs.antmedia.io/sample-applications/) and [ScreenTinker Ant Media setup](ANT_MEDIA_SETUP.md)
+4. If the phone cannot reach the address, verify that the computer and phone can communicate across the LAN and that incoming TCP 3443 is allowed from your local subnet. `localhost` on the phone refers to the phone itself.
 
-```powershell
-docker compose -p screentinker-live-lab -f docker-compose.live-broadcast.yml config
-docker compose -p screentinker-live-lab -f docker-compose.live-broadcast.yml up --build -d --wait
-docker compose -p screentinker-live-lab -f docker-compose.live-broadcast.yml logs screentinker
-New-Item -ItemType Directory -Force server/data | Out-Null
-docker compose -p screentinker-live-lab -f docker-compose.live-broadcast.yml cp proxy:/data/caddy/pki/authorities/local/root.crt ./server/data/live-broadcast-dev-root.crt
-$env:NODE_EXTRA_CA_CERTS = (Resolve-Path ./server/data/live-broadcast-dev-root.crt).Path
-node -e "fetch('https://localhost:8443/api/status').then(r => { console.log(r.status); if (!r.ok) process.exitCode = 1; }).catch(e => { console.error(e.cause || e); process.exitCode = 1; })"
-```
-
-Import only the exported public development CA root into a disposable test browser or approved local
-test trust store. Visit `https://localhost:8443/app/`. The SQLite data, uploads and the proxy CA are
-in named volumes. Only loopback port 8443 is published. The mock image uses Node's SQLite driver
-and skips FFmpeg and optional native packages. Build with the Dockerfile defaults for production.
-For a real Ant Media sandbox, disable mock,
-mount the profile file and inject its secret, then use the staging networking in
-[Ant Media setup](ANT_MEDIA_SETUP.md). For HLS diagnostics the backend also needs an explicit egress
-path to the approved profile. Never reuse the development CA or dummy data in production.
+Stop a foreground lab with Ctrl+C. The data and CA remain available for the next run.

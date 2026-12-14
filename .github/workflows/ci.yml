@@ -379,20 +379,6 @@ jobs:
       - name: Licence gate (APK runtime classpath)
         run: node scripts/android-license-check.js
 
-  node-pins:
-    name: Node pins agree (Docker image and Windows bundle)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-      # Dependabot bumps the node:22-slim digest; it cannot see build.ps1's plain-text version.
-      # Fails a Docker-only Node bump until the Windows bundle moves with it.
-      - name: Docker and Windows use the same Node
-        run: node scripts/check-node-pins.js
-
   licenses:
     name: Licence gate + SBOM (production deps)
     runs-on: ubuntu-latest
@@ -444,11 +430,10 @@ jobs:
 
       # ⚠️ PRODUCTION-SHAPED, DELIBERATELY. This booted with `npm ci` for a long time, which
       # installs devDependencies — so a module that required a devDependency at load time booted
-      # fine here and crashed for every self-hoster and every Docker user. That is not theoretical:
+      # fine here and crashed for self-hosters running with production dependencies:
       # #322 arrived requiring `puppeteer-core` (a devDependency) at the top of a router the server
-      # mounts at startup, and the whole suite was green. `scripts/upgrade.sh` and the Dockerfile
-      # both use --omit=dev, so this is what they actually run.
-      - name: Install production deps only (as upgrade.sh and the Dockerfile do)
+      # mounts at startup, and the whole suite was green. `scripts/upgrade.sh` uses --omit=dev.
+      - name: Install production dependencies
         working-directory: server
         run: npm ci --omit=dev
 
@@ -469,7 +454,7 @@ jobs:
           # ⚠️ OUTSIDE THE CHECKOUT, AND THAT IS THE POINT. DATA_DIR defaults to `server/`
           # (config.js), which is also where a module that invents its own uploads path would
           # guess. With the default, a wrong guess and the right answer are the same directory and
-          # the mistake is invisible. The Docker image runs DATA_DIR=/data; #322 shipped a renderer
+          # the mistake is invisible. #322 shipped a renderer
           # reading `server/uploads` that answered 501 for every image there, and nothing here
           # could see it. Pointing this somewhere else is what makes that class of bug fail.
           DATA_DIR: ${{ runner.temp }}/st-data

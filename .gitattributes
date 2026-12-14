@@ -1,0 +1,2 @@
+/scripts/live-lab.sh text eol=lf
+/scripts/finalize-release.sh text eol=lf

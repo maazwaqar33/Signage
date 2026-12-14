@@ -10,7 +10,8 @@ const CONTENT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function loadProfiles(env = process.env) {
   const profiles = new Map();
   if (env.ST_LIVE_BROADCAST_MOCK === '1') {
-    profiles.set('mock', { id: 'mock', name: 'Simulated broadcast', mock: true });
+    const localRtc = env.ST_LIVE_BROADCAST_LOCAL_RTC === '1';
+    profiles.set('mock', { id: 'mock', name: localRtc ? 'Local WebRTC demo' : 'Simulated broadcast', mock: true, localRtc });
   }
   const file = env.ST_LIVE_BROADCAST_PROFILES_FILE;
   if (!file) return profiles;
@@ -93,7 +94,7 @@ function hlsUrl(profile, settings) {
 function playback(profile, settings) {
   const { streamId, display, volume, audio, reconnect } = settings;
   const selected = { streamId, display, volume, audio, reconnect, fallbackImage: Boolean(settings.fallbackImageId) };
-  if (profile.mock) return { ...selected, protocols: ['mock'] };
+  if (profile.mock) return { ...selected, protocols: ['mock'], localRtc: Boolean(profile.localRtc) };
   const protocols = settings.protocol === 'hls' ? ['hls'] : ['webrtc'];
   if (settings.protocol === 'auto' && settings.hlsFallback) protocols.push('hls');
   const endpoints = { protocols };

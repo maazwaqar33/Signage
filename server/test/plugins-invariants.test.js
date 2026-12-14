@@ -243,15 +243,6 @@ test('test_plugin_routers_mount_behind_auth (P6)', () => {
     'plugin-contributed routers must not mount without requireAuth + resolveTenancy');
 });
 
-test('test_dockerfile_copies_bundled_plugins', () => {
-  const df = fs.readFileSync(path.join(__dirname, '..', '..', 'Dockerfile'), 'utf8');
-  assert.match(df, /^COPY plugins\/ \/app\/plugins\//m,
-    'bundled plugins must ship in the image or a containerised install has no countdown sample');
-  const embedded = fs.readFileSync(path.join(__dirname, '..', '..', 'Dockerfile.embedded'), 'utf8');
-  assert.match(embedded, /^COPY plugins\/ \/app\/plugins\//m,
-    'the e-paper image is also a self-hosted install');
-});
-
 test('admin reviews file contents before approve, and does not auto-replace', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'js', 'views', 'admin.js'), 'utf8');
   assert.match(src, /data-plugin-inspect/, 'pending zips must be readable before approve');

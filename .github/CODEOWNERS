@@ -9,8 +9,6 @@
 /server/routes/embedded.js @renebohne @screentinker
 /server/test/embedded-*.test.js @renebohne @screentinker
 /docs/embedded-renderer.md @renebohne @screentinker
-/Dockerfile.embedded @renebohne @screentinker
-/docker-compose.embedded.yml @renebohne @screentinker
 
 # ⚠️ Firmware images are flashed onto customers' panels over the air: the project owner signs off on
 # every one, whoever wrote it.

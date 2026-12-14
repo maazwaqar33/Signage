@@ -12,6 +12,8 @@ See [TESTING.md](TESTING.md) for automated coverage. No production system was us
 
 ## Scan evidence
 
+The OCI findings below record the previous container prototype. The current Linux lab runs directly on the host and does not deploy those images.
+
 | Check | Observed result |
 | --- | --- |
 | Upstream static security scan | Zero new findings against the upstream baseline. |

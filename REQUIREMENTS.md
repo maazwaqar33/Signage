@@ -9,6 +9,6 @@
 | Diagnostics | Opt-in interval, bounded retention, device/playback status, resolution, browser RTC stats, reconnect count and last playing time. Device CPU and RAM are displayed from upstream telemetry where available. HLS probe reports MIME, response status, CORS, stream and sample segment reachability, manifest codec declarations and DNS/TLS errors. |
 | Performance controls | WebRTC/HLS selection, audio, downscaling display fit, HLS adaptive manifest selection, stats sampling and retention. Browser hardware decoding and WebRTC quality selection are browser/AMS controlled. Background preloading of live sessions is not exposed. |
 | Unsupported choices | Fallback playlists/video, TURN credential provisioning, authenticated HLS refresh, fixed WebRTC quality tiers, native Android SDK playback and companion integration require their own implementation or acceptance evidence. |
-| Dev and release | SQLite, local mock with randomized dummy test credentials, HTTPS Compose template, package locks, automated tests, SBOM, docs and production cutover plan. Media and production compatibility require separate authorization and validation. |
+| Dev and release | SQLite, local mock with randomized dummy test credentials, native Linux HTTPS lab, package locks, automated tests, SBOM, docs and production cutover plan. Media and production compatibility require separate authorization and validation. |
 
 The acceptance criteria and latency targets are in [on-premises testing](ON_PREMISES_TESTING.md).

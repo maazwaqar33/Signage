@@ -126,6 +126,43 @@ audio.addEventListener('click', () => {
   video.play().then(() => { audio.hidden = true; }).catch(() => { video.muted = true; });
 });
 
+function connectLocalRtc(stream, config, events) {
+  const publisher = new RTCPeerConnection({ iceServers: [] });
+  const receiver = new RTCPeerConnection({ iceServers: [] });
+  const abort = new AbortController();
+  activePeer = receiver;
+  receiver.addEventListener('track', event => {
+    if (abort.signal.aborted) return;
+    video.srcObject = event.streams[0];
+    startVideo(config);
+  });
+  async function advertise(peer, description) {
+    await peer.setLocalDescription(description);
+    if (peer.iceGatheringState === 'complete') return;
+    await new Promise(resolve => {
+      const done = () => {
+        peer.removeEventListener('icegatheringstatechange', check);
+        abort.signal.removeEventListener('abort', done);
+        resolve();
+      };
+      const check = () => { if (peer.iceGatheringState === 'complete') done(); };
+      peer.addEventListener('icegatheringstatechange', check);
+      abort.signal.addEventListener('abort', done, { once: true });
+      if (abort.signal.aborted) done();
+    });
+  }
+  async function start() {
+    stream.getTracks().forEach(track => publisher.addTrack(track, stream));
+    await advertise(publisher, await publisher.createOffer());
+    if (abort.signal.aborted) return;
+    await receiver.setRemoteDescription(publisher.localDescription);
+    await advertise(receiver, await receiver.createAnswer());
+    if (!abort.signal.aborted) await publisher.setRemoteDescription(receiver.localDescription);
+  }
+  void start().catch(() => { if (!abort.signal.aborted) events.failed('signaling'); });
+  return () => { abort.abort(); receiver.close(); publisher.close(); };
+}
+
 function connect(protocol, config, events) {
   let closeTransport = () => {};
   let lastProgress = performance.now();
@@ -208,13 +245,21 @@ function connect(protocol, config, events) {
         draw.fillStyle = '#fff';
         draw.font = '42px sans-serif';
         draw.textAlign = 'center';
-        draw.fillText('ScreenTinker simulated broadcast', 480, 240);
+        draw.fillText(config.localRtc ? 'ScreenTinker local WebRTC demo' : 'ScreenTinker simulated broadcast', 480, 240);
         draw.fillText(new Date().toLocaleTimeString(), 480, 320);
       }, 200);
       const stream = canvas.captureStream(5);
-      closeTransport = () => { clearInterval(frame); stream.getTracks().forEach(track => track.stop()); };
-      video.srcObject = stream;
-      startVideo(config);
+      let closeRtc = () => {};
+      closeTransport = () => {
+        closeRtc();
+        clearInterval(frame);
+        stream.getTracks().forEach(track => track.stop());
+      };
+      if (config.localRtc) closeRtc = connectLocalRtc(stream, config, events);
+      else {
+        video.srcObject = stream;
+        startVideo(config);
+      }
     }
   } catch (error) {
     disconnect();

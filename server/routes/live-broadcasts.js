@@ -54,8 +54,9 @@ router.get('/options', (req, res) => {
     canWrite: Boolean(req.liveCanWrite),
     statsInterval: stats.interval,
     fallbackImages: fallback.images(req.workspaceId),
-    profiles: visible.map(({ id, name, applications, mock, authentication, hls }) => ({
+    profiles: visible.map(({ id, name, applications, mock, authentication, hls, origin }) => ({
       id, name, applications: applications || ['live'], mock: Boolean(mock), authentication, hls: Boolean(hls),
+      ...(req.liveCanWrite && origin ? { origin } : {}),
     })),
   });
 });

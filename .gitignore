@@ -125,8 +125,8 @@ server/.upgrade-in-progress
 # npm cache from the dependency preflight (server/lib/preflight-deps.js) or a local install
 .npm-cache/
 
-# Player files bundled into the release image by scripts/finalize-release.sh (docker/Dockerfile.players)
+# Player files staged by release tooling
 /player-dist/
 /.upstream-*/
 /live-broadcast/
-/docker/live-broadcast/profiles.local.json
+/config/live-broadcast/profiles.local.json

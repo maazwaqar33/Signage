@@ -13,5 +13,4 @@
    Use the accepted previous APK through the managed device process and keep pairing data backed up.
    A debug certificate cannot replace the existing production signing certificate.
 
-The rollout and rollback use parallel instances first. Preserve database volumes when stopping the
-lab Compose stack with `docker compose -p screentinker-live-lab -f docker-compose.live-broadcast.yml down`.
+The rollout and rollback use parallel instances first. Stop the native lab process or service and preserve its data directory.

@@ -35,3 +35,11 @@ configured key is `android/release-key.jks`, and passwords/alias are supplied th
 `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` environment variables or local Gradle properties.
 Compare certificate SHA-256 fingerprints, version codes and package IDs with the installed binary
 before any update. See [production compatibility](COMPATIBILITY.md).
+
+## Phone lab build with a private CA
+
+Set `ST_ANDROID_LAB_CA_FILE` to the public `lab-ca.pem` created by the native lab script, then run
+`assembleDebug`. The variant uses package `com.remotedisplay.player.lab` and an Android debug
+signer, so it can coexist with an existing ScreenTinker installation. Its debug-only configuration
+adds that CA and disables cleartext. The release build keeps its existing identity and trust
+settings. Keep the CA private key on the lab server.

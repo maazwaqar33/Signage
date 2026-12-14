@@ -4454,8 +4454,8 @@ server.listen(listenPort, bindHost, () => {
   }, 45000).unref();
 });
 
-// If SSL is enabled, also start an HTTP server that redirects to HTTPS
-if (hasSsl) {
+// The local mobile lab can listen exclusively on HTTPS.
+if (hasSsl && process.env.ST_DISABLE_HTTP_REDIRECT !== '1') {
   const redirectApp = express();
   redirectApp.use((req, res) => {
     const host = req.headers.host?.replace(`:${config.port}`, `:${config.httpsPort}`) || `localhost:${config.httpsPort}`;

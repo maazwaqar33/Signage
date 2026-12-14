@@ -28,8 +28,7 @@ the passing tests used ScreenTinker's supported `node:sqlite` driver.
 
 The Android debug APK was built and checked with `apksigner`. See [ANDROID_BUILD.md](ANDROID_BUILD.md).
 
-The Compose app and proxy started successfully. Verified HTTPS responses using the generated
-development CA for the health endpoint, player and locally hosted Ant Media bundle. The fixture
+Verified the local HTTPS health endpoint, player and locally hosted Ant Media bundle with the lab CA. The fixture
 seeder created a dummy published playlist, device and private browser enrollment link.
 
 Licensed live Ant Media media, actual HLS playback, physical devices, and long-run performance

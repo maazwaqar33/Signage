@@ -234,11 +234,6 @@ jobs:
               echo "  own host - the default reaches ours, which is wrong for your site. The manifest"
               echo "  must sit beside the payload wherever you serve it: the launcher reads it to"
               echo "  decide whether an update is published."
-            if [ "${{ steps.ver.outputs.prerelease }}" = "true" ]; then
-              echo "- Docker image: \`ghcr.io/screentinker/screentinker:${{ steps.ver.outputs.version }}\` (pre-release - \`:latest\` is NOT moved)."
-            else
-              echo "- Docker image: \`ghcr.io/screentinker/screentinker:${{ steps.ver.outputs.version }}\` (also \`:latest\`)."
-            fi
             echo "- \`ScreenTinker.apk\` - signed Android player (attached during release finalization)."
             echo "- \`screentinker-sbom-${{ steps.ver.outputs.version }}.cdx.json\` - CycloneDX 1.5 software bill of materials for the server's production dependencies, with the licence of every component."
             echo "- \`screentinker-${{ steps.ver.outputs.version }}.provenance.sigstore.json\` - signed SLSA build provenance for every file above that this workflow built (the APK and Roku package are attached later, from a workstation, and are not covered)."
@@ -297,67 +292,6 @@ jobs:
           OUT="screentinker-${{ steps.ver.outputs.version }}.provenance.sigstore.json"
           cp "$BUNDLE" "$OUT"
           gh release upload "${{ steps.ver.outputs.tag }}" "$OUT" --clobber
-
-  docker:
-    name: Docker image (amd64 + arm64) -> ghcr
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write   # push the image to ghcr.io
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: ver
-        run: |
-          VERSION="$(cat VERSION)"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # #80: move :latest only for final releases - a pre-release (1.9.0-rc1) must
-          # not repoint :latest onto untested code (anyone on :latest pulls it on restart).
-          TAGS="ghcr.io/screentinker/screentinker:$VERSION"
-          case "$VERSION" in
-            *-*) echo "Pre-release $VERSION: :latest will NOT be moved" ;;
-            *)   TAGS="${TAGS}"$'\n'"ghcr.io/screentinker/screentinker:latest" ;;
-          esac
-          { echo "tags<<__EOF__"; printf '%s\n' "$TAGS"; echo "__EOF__"; } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # ghcr refused this push on the 1.9.29 release with "denied: permission_denied: Error from
-      # intermediary with HTTP status code 403", then accepted the identical build on a manual
-      # re-run minutes later. Nothing about the token, the permissions or the workflow changed in
-      # between — the registry simply said no once.
-      #
-      # That is worth one retry rather than a failed release, and it is worst exactly here: the
-      # GitHub Release job has already published by this point, so a failure leaves a tag that
-      # exists with no image behind it. Anyone deploying from ghcr — alpha, and every self-hoster
-      # pulling :latest — sees a version that is announced and unpullable, which reads as a broken
-      # release rather than a hiccup at a registry.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        id: push
-        continue-on-error: true
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.ver.outputs.tags }}
-
-      - name: Pause before retrying the push
-        if: steps.push.outcome == 'failure'
-        run: sleep 45
-
-      # No continue-on-error: a second refusal is a real failure and must fail the release.
-      - name: Retry the push
-        if: steps.push.outcome == 'failure'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.ver.outputs.tags }}
 
   # TODO (deferred): build + sign the Android APK in CI. Requires the release
   # keystore + passwords as encrypted Actions secrets. For now the maintainer

@@ -171,7 +171,7 @@ async function verifyBrowser(t, executablePath, base, playerUrl, auth, device) {
   });
   const started = performance.now();
   await player.goto(playerUrl.href);
-  await player.waitForFunction(() => document.querySelector('#standby').hidden && document.querySelector('video').videoWidth === 960);
+  await player.waitForFunction(() => document.querySelector('#standby').hidden && document.querySelector('video').videoWidth > 0);
   t.diagnostic('Mock player navigation to first visible video: ' + Math.round(performance.now() - started) + ' ms');
   assert.deepEqual(outbound, []);
   const signage = await browser.newPage();

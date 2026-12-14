@@ -6,6 +6,17 @@ const jwt = require('jsonwebtoken');
 const { normalize, playback } = require('../live-broadcast/config');
 const { diagnose } = require('../live-broadcast/diagnose');
 
+test('Ant Media link import accepts WebRTC for an approved application only', async () => {
+  const { resolveAntMediaLink } = await import('../../frontend/js/components/library/ant-media-link.js');
+  const profiles = [{ id: 'demo', origin: 'https://ams.example.test:5443', applications: ['live'] }];
+  const expected = { profileId: 'demo', application: 'live', streamId: 'demo_1' };
+  assert.deepEqual(resolveAntMediaLink('https://ams.example.test:5443/live/play.html?name=demo_1', profiles), expected);
+  assert.deepEqual(resolveAntMediaLink('wss://ams.example.test:5443/live/websocket?streamId=demo_1', profiles), expected);
+  assert.deepEqual(resolveAntMediaLink('https://ams.example.test:5443/private/play.html?name=demo_1', profiles), { error: 'link_profile' });
+  assert.deepEqual(resolveAntMediaLink('https://ams.example.test:5443/live/play.html?name=demo_1&token=dummy', profiles), { error: 'link_parameters' });
+  assert.deepEqual(resolveAntMediaLink('https://ams.example.test:5443/live/play.html?name=demo_1&id=another', profiles), { error: 'invalid_link' });
+});
+
 const profile = { id: 'qa', origin: 'https://ams.example.test:5443', applications: ['live'],
   hls: true, iceServers: [] };
 const input = { name: '  Demo  ', application: 'live', streamId: 'stream_1', protocol: 'auto',
