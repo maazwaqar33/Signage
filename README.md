@@ -4,6 +4,14 @@
   <img src="frontend/assets/dashboard-preview.png" alt="ScreenTinker dashboard showing online displays with playlist assignments" width="800">
 </p>
 
+## Ant Media Live Broadcast
+
+This development branch adds **Live Broadcast** to the Content Library. Playlist items use the existing
+web and Android widget renderer to show a locally hosted Ant Media player. Start with the dummy
+profile in [Local setup](LOCAL_SETUP.md). For a licensed Ant Media test server, use
+[Ant Media setup](ANT_MEDIA_SETUP.md) and the [on-premises checklist](ON_PREMISES_TESTING.md).
+See [testing](TESTING.md) for verified behavior and [compatibility](COMPATIBILITY.md) for deployment gates.
+
 <p align="center">
   <a href="https://screentinker.com">Live demo</a> ·
   <a href="https://screentinker.com/docs">API reference</a> ·

@@ -13,12 +13,14 @@
 # --omit=dev leaves out entirely) ---
 FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS builder
 WORKDIR /app/server
+ARG ST_MOCK_IMAGE=0
 # build toolchain in case a native prebuild is missing for the target arch
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 build-essential \
-    && rm -rf /var/lib/apt/lists/*
+RUN if [ "$ST_MOCK_IMAGE" = 0 ]; then \
+      apt-get update && apt-get install -y --no-install-recommends python3 build-essential \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY server/package.json server/package-lock.json ./
-RUN npm ci --omit=dev
+RUN if [ "$ST_MOCK_IMAGE" = 1 ]; then npm ci --omit=dev --omit=optional; else npm ci --omit=dev; fi
 
 # --- runtime ---
 # --- pi-deb: the native Raspberry Pi player this server offers at /download/pi (#634). It is not in
@@ -38,11 +40,17 @@ RUN find native/packaging/linux -type f -exec sed -i 's/\r$//' {} + \
     && bash native/packaging/linux/build-deb.sh
 
 FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+ARG ST_MOCK_IMAGE=0
 # ffmpeg (ships ffprobe) powers video thumbnails + duration extraction at upload.
 # Without it videos still upload and play, but arrive with no thumbnail or duration.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+      libc-bin libc6 libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g \
+    && if [ "$ST_MOCK_IMAGE" = 0 ]; then apt-get install -y --no-install-recommends ffmpeg; fi \
+    && rm -rf /var/lib/apt/lists/* \
+    && if [ "$ST_MOCK_IMAGE" = 1 ]; then \
+      rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm /usr/local/bin/npx; \
+    fi
 ENV NODE_ENV=production
 # Relocate all state onto the volume (config.js reads DATA_DIR; unset would use
 # the in-repo paths, which we do not want in a container).

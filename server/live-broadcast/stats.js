@@ -46,9 +46,12 @@ function record(device, live, metrics, now = Math.floor(Date.now() / 1000)) {
 function list(workspaceId, now = Math.floor(Date.now() / 1000)) {
   return db.prepare(`
     SELECT s.device_id, d.name AS device, d.status AS device_status, c.filename AS broadcast,
-      s.updated_at, s.last_playing_at, s.metrics
+      s.updated_at, s.last_playing_at, s.metrics, t.cpu_usage, t.ram_free_mb, t.ram_total_mb, t.reported_at AS device_reported_at
     FROM live_broadcast_stats s JOIN devices d ON d.id = s.device_id
     JOIN content c ON c.id = s.content_id
+    LEFT JOIN device_telemetry t ON t.id = (
+      SELECT id FROM device_telemetry WHERE device_id = d.id ORDER BY reported_at DESC, id DESC LIMIT 1
+    )
     WHERE d.workspace_id = ? AND c.workspace_id = ? AND s.updated_at >= ?
     ORDER BY s.updated_at DESC, s.device_id LIMIT 200
   `).all(workspaceId, workspaceId, now - retention).map(row => ({ ...row, metrics: JSON.parse(row.metrics) }));

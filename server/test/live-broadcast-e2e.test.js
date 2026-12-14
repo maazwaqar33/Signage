@@ -139,8 +139,12 @@ test('Live Broadcast through the real dashboard API and authenticated playlist d
   assert.equal((await request('/live-broadcast/stats', { ...scoped, body: { ...info, metrics: {
     state: 'playing', protocol: 'mock', fps: 5, privateUrl: 'https://example.test',
   } } })).status, 204);
+  raw.prepare('INSERT INTO device_telemetry (device_id, cpu_usage, ram_free_mb, ram_total_mb) VALUES (?, ?, ?, ?)')
+    .run(deviceId, 12.5, 512, 1024);
   const diagnostics = await (await request(api + '/diagnostics', admin)).json();
   assert.deepEqual(diagnostics.devices[0].metrics, { state: 'playing', protocol: 'mock', fps: 5 });
+  assert.equal(diagnostics.devices[0].cpu_usage, 12.5);
+  assert.equal(diagnostics.devices[0].ram_free_mb, 512);
   assert.equal((await request(api + '/diagnostics', { token: live.widget_panel })).status, 401);
 
   const browserPath = process.env.ST_LIVE_TEST_BROWSER;

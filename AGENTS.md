@@ -56,6 +56,11 @@ code, also run the end-to-end tests that start a server (`*-e2e.test.js`) for th
 
 ## Security rules (past advisories were these exact classes)
 
+- Live Broadcast lives in `server/live-broadcast/` and reuses the upstream device widget capability
+  channel. Keep capabilities out of dashboard responses, query strings and logs. Register
+  changes to workspace routes in the existing API surface and never pass operator URLs to a probe.
+  See [the Live Broadcast architecture](ARCHITECTURE.md#ant-media-live-broadcast).
+
 - **XSS.** Never put user or data values into `innerHTML` or a template string of HTML without
   escaping. Use `textContent`, or wrap every `${...}` in `esc()` from `frontend/js/utils.js` (and
   check the file imports it). For `href`, `src`, `location` and `window.open`, escaping is not

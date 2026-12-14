@@ -1,5 +1,12 @@
 # Changelog
 
+## Live Broadcast development branch
+
+- Added Ant Media Live Broadcast content, draft preview, HLS checks and fleet playback diagnostics.
+- Reused ScreenTinker's playlist, device authorization and widget delivery paths for web and Android.
+- Added server profiles, playback token issuance, bounded recovery, optional HLS and a fallback image.
+- Added a mock profile, local Compose topology, acceptance checklist and migration documentation.
+
 ## 3.3.2
 
 3.3.2 is a security release: it moves the server to **Node.js 22.24.0**, and rolls in the fixes merged

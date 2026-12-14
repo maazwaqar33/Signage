@@ -1,5 +1,22 @@
 # Security Policy
 
+## Live Broadcast
+
+Serve ScreenTinker over HTTPS and Ant Media signaling over WSS. Restrict direct backend access to the
+reverse proxy and limit the Ant Media listener accessible to displays to signaling and media. Use a
+dedicated Ant Media play-token secret from the deployment's secret store and use a separate publisher
+authorization mechanism. The example network profile requires a media ACL at the proxy or firewall.
+
+Device capabilities are delivered only in device data and URL fragments. The broker verifies current
+assignment, workspace and device credentials. Tokens are sent in authorization headers or the AMS
+WebSocket play message. Exclude both from logs. Repository diagnostics use approved profile origins
+and the upstream DNS-pinning guard, forbid redirects and bound response sizes. Use
+`NODE_EXTRA_CA_CERTS` for trusted private roots, and install the same roots for browsers and managed
+devices. Keep asset delivery and ICE services on premises.
+
+The branch reuses upstream device registration and Android WebView settings. Review the issues and
+verification in [SECURITY_REPORT.md](SECURITY_REPORT.md) before rollout.
+
 Thanks for taking the time to look at ScreenTinker's security. The project
 is a one-person open-source effort, so response times reflect that — but
 reports are taken seriously and handled in good faith.

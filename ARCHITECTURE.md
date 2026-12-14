@@ -16,6 +16,31 @@ that deletes a feature.
 
 ## Code map
 
+### Ant Media Live Broadcast
+
+```mermaid
+flowchart LR
+  A[ScreenTinker Content Library] --> B[Workspace API and SQLite]
+  B --> C[Published device playlist]
+  C --> D[Existing widget WebView or web iframe]
+  D -->|Scoped session and diagnostics| B
+  D -->|WSS signaling and WebRTC media| E[Ant Media Server]
+  D -->|Optional HTTPS HLS| E
+  F[Broadcast source] --> E
+```
+
+The library item is ordinary playlist content. The final device payload adapts it into an existing
+trusted widget with a device-specific capability in the URL fragment. The session broker verifies the
+current device token indirectly through that capability, then checks the current resolved playlist.
+The browser opens signaling and media directly to a configured Ant Media application. Neither video
+nor audio traverses ScreenTinker. The backend stores one recent diagnostics record per device and
+broadcast when that collection is enabled.
+
+The dashboard uses signed-in workspace roles. Playback and diagnostics consumers use purpose-scoped
+credentials. A short preview grant cannot write telemetry or call workspace APIs. Configuration is
+owned by the server operator using an explicit, optionally workspace-scoped profile file. The two
+additive SQLite tables are applied on startup. The supported baseline is a single self-hosted node.
+
 Orientation only: the rules start at the next section. One Node server sits in the middle. The
 dashboard talks to it over REST and Socket.IO, and every screen keeps a WebSocket open to it and
 plays what it sends.

@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        ST_MOCK_IMAGE: "1"
     user: "1000:1000"
     init: true
     restart: unless-stopped
@@ -14,6 +16,7 @@ services:
       DISABLE_HOMEPAGE: "true"
       APP_URL: https://localhost:8443
       ST_DISABLE_GHCR_POLL: "1"
+      ST_SQLITE_DRIVER: node
       ST_LIVE_BROADCAST_MOCK: "1"
       ST_LIVE_BROADCAST_STATS_SECONDS: "15"
       ST_LIVE_BROADCAST_RETENTION_HOURS: "72"
@@ -26,7 +29,9 @@ services:
       timeout: 5s
       retries: 6
   proxy:
-    image: caddy:2.11.2-alpine
+    build:
+      context: .
+      dockerfile: docker/live-broadcast/Dockerfile.proxy
     init: true
     restart: unless-stopped
     security_opt:
@@ -42,6 +47,11 @@ services:
     depends_on:
       screentinker:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--cacert", "/data/caddy/pki/authorities/local/root.crt", "https://localhost:8443/api/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks: [backend, ingress]
 networks:
   backend:

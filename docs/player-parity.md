@@ -629,3 +629,11 @@ claims disagree:
 widget built by our own `autorun.brs` is permitted to register a service worker; whether SyncManager
 genuinely holds a wall in frame lock; whether transitions and PiP are visible over a hwz video
 plane. Each is marked ❓ above and needs hardware.
+
+## Ant Media Live Broadcast
+
+Live Broadcast uses the existing widget renderer on the modern browser and upstream Android player.
+It is separately gated from existing HLS and RTSP items. Its browser playback was tested using the
+simulated profile. Android WebView compatibility, zones on physical devices and older APK support are
+acceptance items. Native Linux, macOS, Windows and non-Android TV packages are outside the initial
+support scope. The public view link omits the device's playback capability.

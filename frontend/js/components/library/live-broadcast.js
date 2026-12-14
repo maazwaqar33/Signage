@@ -172,7 +172,7 @@ function mount(dialog, options, settings, actions) {
   }));
   body.querySelector('[data-live-diagnostics]').addEventListener('click', () => void run(async () => {
     const { devices } = await api.get(endpoint + '/diagnostics');
-    if (devices.length) appendList(result, devices.map(formatDevice));
+    if (devices.length) renderDiagnostics(result, devices);
     else result.textContent = t('live_broadcast.no_diagnostics');
   }, false));
   if (actions.preview) void run(preview);
@@ -192,16 +192,40 @@ function appendList(container, rows) {
   container.replaceChildren(list);
 }
 
+function renderDiagnostics(container, rows) {
+  const table = document.createElement('table');
+  table.className = 'table';
+  const headers = table.createTHead().insertRow();
+  for (const field of ['display', 'broadcast', 'playback', 'quality', 'device', 'updated']) {
+    const header = document.createElement('th');
+    header.scope = 'col';
+    header.textContent = t('live_broadcast.table.' + field);
+    headers.appendChild(header);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const line = body.insertRow();
+    for (const value of formatDevice(row)) line.insertCell().textContent = value || '–';
+  }
+  container.replaceChildren(table);
+}
+
 function formatDevice(row) {
   const m = row.metrics;
-  const fields = [row.device, row.broadcast, row.device_status, m.state, m.protocol?.toUpperCase(),
-    m.error && t('live_broadcast.error.' + m.error),
+  const quality = [
     m.width && m.height ? `${m.width} × ${m.height}` : '',
     ...Object.entries({ fps: 'fps', bitrateKbps: 'bitrate', packetsLost: 'loss', jitterMs: 'jitter',
       rttMs: 'rtt', droppedFrames: 'dropped', reconnections: 'reconnects' }).map(([key, label]) =>
       m[key] == null ? null : t('live_broadcast.metric.' + label, { value: m[key] })),
-    new Date(row.updated_at * 1000).toLocaleString(),
-    row.last_playing_at && t('live_broadcast.last_playing', { value: new Date(row.last_playing_at * 1000).toLocaleString() }),
   ];
-  return fields.filter(Boolean).join(' · ');
+  const cpu = Number.isFinite(row.cpu_usage) && t('live_broadcast.metric.cpu', { value: row.cpu_usage });
+  const ram = Number.isFinite(row.ram_free_mb) && row.ram_total_mb > 0 &&
+    t('live_broadcast.metric.ram', { used: row.ram_total_mb - row.ram_free_mb, total: row.ram_total_mb });
+  const error = m.error && t('live_broadcast.error.' + m.error);
+  const localeTime = epoch => new Date(epoch * 1000).toLocaleString();
+  const lastPlayed = row.last_playing_at && t('live_broadcast.last_playing', { value: localeTime(row.last_playing_at) });
+  const values = items => items.filter(Boolean).join(' · ');
+  return [row.device, row.broadcast, values([m.state, m.protocol?.toUpperCase(), error]), values(quality),
+    values([row.device_status, cpu, ram, row.device_reported_at && localeTime(row.device_reported_at)]),
+    values([localeTime(row.updated_at), lastPlayed])];
 }
