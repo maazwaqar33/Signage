@@ -42,6 +42,8 @@ require('../lib/upgrade-snapshot').snapshotOnVersionChange({
 // Run schema
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
+const liveBroadcastSchema = fs.readFileSync(path.join(__dirname, '../live-broadcast/schema.sql'), 'utf8');
+db.exec(liveBroadcastSchema); // security-ok(sql-dynamic): SQL is read only from the fixed repository migration file above.
 
 /*
  * ⚠️ The resolver views are DROPPED before any migration runs and recreated as the LAST step

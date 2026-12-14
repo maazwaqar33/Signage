@@ -10,12 +10,13 @@ import { reportConnectResult, loadCanvaLinks, syncCanvaLink, openCanvaPicker } f
 import { openDialog, confirmDialog } from '../components/library/dialog.js';
 import { openMenu, closeMenu } from '../components/library/menu.js';
 import { openAddContent, treeOrder } from '../components/library/add-content.js';
+import { openLiveBroadcast } from '../components/library/live-broadcast.js';
 import { fisheyeSection, wireFisheyePanel } from '../components/library/fisheye-panel.js';
 import { onvifSection, wireOnvifPanel } from '../components/library/onvif-panel.js';
 import { createInspector } from '../components/library/inspector.js';
 import * as uploads from '../components/library/upload-queue.js';
 import {
-  typeOf, statusOf, durationOf, dimensionsOf, detailLine, usageText, thumbOf, typeIcon, isStoredFile, isHeic,
+  typeOf, statusOf, durationOf, dimensionsOf, detailLine, usageText, thumbOf, typeIcon, isStoredFile, isHeic, LIVE_BROADCAST_MIME,
 } from '../components/library/content-meta.js';
 
 /*
@@ -846,10 +847,14 @@ function itemMenu(c, anchor, { fromInspector = false } = {}) {
   const w = canWrite();
   const ty = typeOf(c).key;
   const link = state.canvaLinks.get(c.id);
+  const broadcast = c.mime_type === LIVE_BROADCAST_MIME;
   return [
     !fromInspector ? { label: t('library.menu.details'), onSelect: () => openItem(c, anchor) } : null,
     ['image', 'video', 'youtube', 'bundle'].includes(ty) ? { label: t('library.menu.preview'), onSelect: () => showPreview(c) } : null,
-    w ? { label: t('library.menu.edit'), onSelect: () => showEditModal(c, () => scheduleReload()) } : null,
+    w && broadcast ? { label: t('library.menu.preview'), onSelect: () => openLiveBroadcast({ id: c.id, preview: true, onSaved: scheduleReload }) } : null,
+    w ? { label: t('library.menu.edit'), onSelect: () => broadcast
+      ? openLiveBroadcast({ id: c.id, onSaved: scheduleReload })
+      : showEditModal(c, () => scheduleReload()) } : null,
     w ? { label: t('library.menu.expiry'), onSelect: () => showEditModal(c, () => scheduleReload(), { focus: '#editExpiresAt' }) } : null,
     w ? { label: t('library.menu.add_playlist'), onSelect: () => playlistDialog([c]) } : null,
     w ? { label: t('library.menu.move'), onSelect: () => moveDialog([c]) } : null,

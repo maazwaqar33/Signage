@@ -1,0 +1,52 @@
+services:
+  screentinker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      SELF_HOSTED: "true"
+      DISABLE_HOMEPAGE: "true"
+      APP_URL: https://localhost:8443
+      ST_DISABLE_GHCR_POLL: "1"
+      ST_LIVE_BROADCAST_MOCK: "1"
+      ST_LIVE_BROADCAST_STATS_SECONDS: "15"
+      ST_LIVE_BROADCAST_RETENTION_HOURS: "72"
+    volumes:
+      - dev-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  proxy:
+    image: caddy:2.11.2-alpine
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    entrypoint: ["caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./docker/live-broadcast/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - dev-ca:/data
+    depends_on:
+      screentinker:
+        condition: service_healthy
+    networks: [backend, ingress]
+networks:
+  backend:
+    internal: true
+  ingress:
+volumes:
+  dev-data:
+  dev-ca:

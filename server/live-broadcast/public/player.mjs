@@ -1,0 +1,295 @@
+import { recovery } from './recovery.mjs';
+
+const video = document.getElementById('video');
+const standby = document.getElementById('standby');
+const audio = document.getElementById('audio');
+const fallback = document.getElementById('fallback-image');
+const params = new URLSearchParams(location.hash.slice(1));
+const grant = params.get('grant') || params.get('panel') || '';
+const identity = {
+  contentId: /^\/api\/widgets\/live-([0-9a-f-]+)\/render$/i.exec(location.pathname)?.[1],
+  deviceId: new URLSearchParams(location.search).get('device') || undefined,
+};
+// Clear preview links after use. Existing signage players use the widget URL to
+// identify the active item and retain only its scoped panel capability.
+if (params.has('grant')) history.replaceState(null, '', location.pathname);
+let telemetry = false;
+let activeStatus;
+let activeProtocol;
+let activeError;
+let reconnections = 0;
+let statTimer;
+let activePeer;
+let previousStats;
+let heartbeat;
+let missedHeartbeats = 0;
+let fallbackEnabled = false;
+let fallbackUrl;
+let presentation = 0;
+let revision;
+const labels = {
+  connecting: 'Connecting to live broadcast…',
+  reconnecting: 'Reconnecting to live broadcast…',
+  standby: 'Live broadcast temporarily unavailable',
+  failed: 'Live broadcast unavailable',
+  denied: 'Live broadcast authorization required',
+};
+
+async function call(endpoint, body, signal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, 8000);
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    return await fetch('/live-broadcast/' + endpoint, { // security-ok(ssrf-outbound): browser request to a fixed same-origin route prefix with redirect disabled.
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + grant },
+      body: JSON.stringify({ ...identity, ...body }),
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+function report(status, protocol, reason) {
+  activeStatus = status;
+  activeProtocol = protocol;
+  activeError = reason;
+  if (status === 'reconnecting') reconnections++;
+  standby.hidden = status === 'playing';
+  standby.textContent = labels[status] || '';
+  const version = ++presentation;
+  if (status === 'playing' || status === 'denied') hideFallback();
+  if (fallbackEnabled && ['failed', 'standby'].includes(status) && !fallbackUrl) {
+    void showFallback(version).catch(() => {});
+  }
+  if (telemetry) void sendStats();
+}
+
+function hideFallback() {
+  fallback.hidden = true;
+  fallback.removeAttribute('src');
+  if (fallbackUrl) URL.revokeObjectURL(fallbackUrl);
+  fallbackUrl = undefined;
+}
+
+async function showFallback(version) {
+  const response = await call('fallback-image', {});
+  if (!response.ok) return;
+  const blob = await response.blob();
+  if (version !== presentation) return;
+  fallbackUrl = URL.createObjectURL(blob);
+  fallback.src = fallbackUrl;
+  fallback.hidden = false;
+}
+
+async function configure(signal) {
+  const response = await call('session', {}, signal);
+  if (!response.ok) {
+    const error = new Error('Session unavailable');
+    error.denied = [400, 401, 403, 404].includes(response.status);
+    throw error;
+  }
+  const config = await response.json();
+  fallbackEnabled = config.fallbackImage;
+  if (!fallbackEnabled) hideFallback();
+  revision = config.revision;
+  telemetry = Boolean(config.statsSeconds);
+  clearInterval(statTimer);
+  if (telemetry) statTimer = setInterval(sendStats, config.statsSeconds * 1000);
+  missedHeartbeats = 0;
+  clearInterval(heartbeat);
+  heartbeat = setInterval(checkAuthorization, 30_000);
+  video.className = config.display;
+  video.volume = config.volume / 100;
+  return config;
+}
+
+function startVideo(config) {
+  video.muted = !config.audio;
+  video.play().then(() => { audio.hidden = true; }).catch(error => {
+    if (!config.audio || error.name !== 'NotAllowedError') return;
+    video.muted = true;
+    video.play().catch(() => {});
+    audio.hidden = false;
+  });
+}
+
+audio.addEventListener('click', () => {
+  video.muted = false;
+  video.play().then(() => { audio.hidden = true; }).catch(() => { video.muted = true; });
+});
+
+function connect(protocol, config, events) {
+  let closeTransport = () => {};
+  let lastProgress = performance.now();
+  let lastTime = -1;
+  let lastFrames = -1;
+  const watchdog = setInterval(() => {
+    const frames = video.getVideoPlaybackQuality?.().totalVideoFrames;
+    const hasFrames = typeof frames === 'number' && frames > 0;
+    if (!video.paused && video.readyState >= 2 && video.videoWidth &&
+        (hasFrames ? frames !== lastFrames : video.currentTime !== lastTime)) {
+      lastProgress = performance.now();
+      lastFrames = frames;
+      lastTime = video.currentTime;
+      events.playing();
+    }
+    if (performance.now() - lastProgress > 15_000) events.failed('stall');
+  }, 1000);
+  const mediaStopped = () => events.failed('media');
+  video.addEventListener('error', mediaStopped);
+  video.addEventListener('ended', mediaStopped);
+  function disconnect() {
+    clearInterval(watchdog);
+    video.removeEventListener('error', mediaStopped);
+    video.removeEventListener('ended', mediaStopped);
+    try { closeTransport(); } catch { /* always detach the media element */ }
+    activePeer = undefined;
+    previousStats = undefined;
+    audio.hidden = true;
+    video.pause();
+    video.srcObject = null;
+    video.removeAttribute('src');
+    video.load();
+  }
+  try {
+    if (protocol === 'webrtc') {
+      const adaptor = new globalThis.webrtc_adaptor.WebRTCAdaptor({
+        websocket_url: config.websocket,
+        isPlayMode: true,
+        dataChannelEnabled: false,
+        reconnectIfRequiredFlag: false,
+        peerconnection_config: { iceServers: config.iceServers },
+        remoteVideoElement: video,
+        callback: event => {
+          if (event === 'initialized') adaptor.play(config.streamId, config.token || '');
+          if (event === 'play_started') {
+            activePeer = adaptor.remotePeerConnection[config.streamId];
+            startVideo(config);
+          }
+          if (event === 'play_finished' || event === 'closed') events.failed('signaling');
+        },
+        callbackError: () => events.failed('signaling'),
+      });
+      closeTransport = () => {
+        try { adaptor.stop(config.streamId); } finally { adaptor.closeWebSocket(); }
+      };
+    } else if (protocol === 'hls') {
+      if (globalThis.Hls?.isSupported()) {
+        const hls = new globalThis.Hls({ capLevelToPlayerSize: true, enableWorker: false });
+        closeTransport = () => hls.destroy();
+        hls.on(globalThis.Hls.Events.ERROR, (_event, error) => {
+          if (error.fatal) events.failed('media');
+        });
+        hls.on(globalThis.Hls.Events.MANIFEST_PARSED, () => startVideo(config));
+        hls.attachMedia(video);
+        hls.loadSource(config.hls);
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = config.hls;
+        startVideo(config);
+      } else {
+        events.failed('unsupported');
+      }
+    } else if (protocol === 'mock') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 540;
+      const draw = canvas.getContext('2d');
+      const frame = setInterval(() => {
+        draw.fillStyle = '#101a2b';
+        draw.fillRect(0, 0, canvas.width, canvas.height);
+        draw.fillStyle = '#fff';
+        draw.font = '42px sans-serif';
+        draw.textAlign = 'center';
+        draw.fillText('ScreenTinker simulated broadcast', 480, 240);
+        draw.fillText(new Date().toLocaleTimeString(), 480, 320);
+      }, 200);
+      const stream = canvas.captureStream(5);
+      closeTransport = () => { clearInterval(frame); stream.getTracks().forEach(track => track.stop()); };
+      video.srcObject = stream;
+      startVideo(config);
+    }
+  } catch (error) {
+    disconnect();
+    throw error;
+  }
+  return disconnect;
+}
+
+async function sendStats() {
+  if (!grant || !activeStatus) return;
+  const details = { state: activeStatus, protocol: activeProtocol, error: activeError, reconnections };
+  if (activeStatus === 'playing') {
+    details.width = video.videoWidth;
+    details.height = video.videoHeight;
+    details.droppedFrames = video.getVideoPlaybackQuality?.().droppedVideoFrames;
+    try {
+      const rtc = await activePeer?.getStats();
+      rtc?.forEach(stat => {
+        if (stat.type === 'candidate-pair' && stat.nominated && stat.state === 'succeeded') {
+          details.rttMs = stat.currentRoundTripTime * 1000;
+        }
+        if (stat.type !== 'inbound-rtp' || stat.kind !== 'video') return;
+        details.fps = stat.framesPerSecond;
+        details.packetsLost = Math.max(0, stat.packetsLost);
+        details.jitterMs = stat.jitter * 1000;
+        if (previousStats?.id === stat.id && stat.timestamp > previousStats.timestamp && stat.bytesReceived >= previousStats.bytesReceived) {
+          details.bitrateKbps = (stat.bytesReceived - previousStats.bytesReceived) * 8 / (stat.timestamp - previousStats.timestamp);
+        }
+        previousStats = stat;
+      });
+    } catch {
+      // A peer may have closed while its stats were being read.
+    }
+  }
+  try {
+    await call('stats', { metrics: details });
+  } catch {
+    // Diagnostics failure must not stop playback.
+  }
+}
+
+async function checkAuthorization() {
+  if (activeStatus === 'denied') return;
+  try {
+    const result = await call('heartbeat', { revision });
+    if ([401, 403, 404].includes(result.status)) {
+      stop();
+      report('denied', undefined, 'authorization');
+      return;
+    }
+    if (result.status === 409) {
+      stop();
+      void player.start();
+      return;
+    }
+    if (!result.ok) throw new Error('Heartbeat unavailable');
+    missedHeartbeats = 0;
+  } catch {
+    if (++missedHeartbeats < 3) return;
+    stop();
+    report('reconnecting', activeProtocol, 'heartbeat');
+    void player.start();
+  }
+}
+
+function stop() {
+  presentation++;
+  hideFallback();
+  clearInterval(heartbeat);
+  clearInterval(statTimer);
+  telemetry = false;
+  player.stop();
+}
+
+const player = recovery(configure, connect, report);
+window.addEventListener('pagehide', stop);
+window.addEventListener('pageshow', event => { if (event.persisted) void player.start(); });
+void player.start();

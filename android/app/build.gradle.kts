@@ -64,7 +64,9 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(
+                if (System.getenv("ST_ANDROID_DEBUG_SIGNING") == "1") "debug" else "release"
+            )
         }
         release {
             isMinifyEnabled = false

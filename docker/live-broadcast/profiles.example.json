@@ -1,0 +1,21 @@
+[
+  {
+    "id": "protected-ams",
+    "name": "Protected Ant Media",
+    "origin": "https://ams.example.test",
+    "applications": ["live"],
+    "authentication": "jwt",
+    "jwtSecretEnv": "ST_LIVE_AMS_SECRET_PROTECTED",
+    "hls": false,
+    "stun": []
+  },
+  {
+    "id": "lan-hls",
+    "name": "Display VLAN Ant Media",
+    "origin": "https://hls.example.test",
+    "applications": ["live"],
+    "authentication": "network",
+    "hls": true,
+    "stun": []
+  }
+]

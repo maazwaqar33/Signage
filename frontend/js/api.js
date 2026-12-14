@@ -361,6 +361,7 @@ export const api = {
    */
   get: (path) => request(path),
   post: (path, body) => request(path, { method: 'POST', body: JSON.stringify(body ?? {}) }),
+  updateLiveBroadcast: (id, body) => request('/live-broadcasts/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(body) }),
 
   // Free stock photos and videos (server routes/stock-media.js). The provider keys stay on the
   // server: the browser only ever sees results and the library items an import creates.

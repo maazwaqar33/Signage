@@ -1920,7 +1920,7 @@ function buildPlaylistPayload(deviceId) {
     const src = checkDeviceAccess(mirrorSource);
     if (!src.allowed) return suspendedPayload(deviceId, src);
   }
-  return buildPlaylistPayloadUnchecked(deviceId);
+  return require('../live-broadcast/device').adaptPayload(buildPlaylistPayloadUnchecked(deviceId), deviceId);
 }
 
 /**

@@ -127,3 +127,6 @@ server/.upgrade-in-progress
 
 # Player files bundled into the release image by scripts/finalize-release.sh (docker/Dockerfile.players)
 /player-dist/
+/.upstream-*/
+/live-broadcast/
+/docker/live-broadcast/profiles.local.json

@@ -32,7 +32,10 @@ WORKDIR /build
 COPY VERSION /build/VERSION
 COPY shared/Transitions/ /build/shared/Transitions/
 COPY native/ /build/native/
-RUN rm -rf native/dist && native/packaging/linux/build-deb.sh
+# Normalize package scripts copied from a Windows Git checkout before building the Linux package.
+RUN find native/packaging/linux -type f -exec sed -i 's/\r$//' {} + \
+    && rm -rf native/dist \
+    && bash native/packaging/linux/build-deb.sh
 
 FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 # ffmpeg (ships ffprobe) powers video thumbnails + duration extraction at upload.
@@ -91,6 +94,7 @@ COPY plugins/ /app/plugins/
 COPY --from=pi-deb /build/native/dist/ /app/native/dist/
 # Stream outputs (lib/stream-out.js): an image that adds Chromium runs its renderer as this user, not as root.
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin st-render
+RUN install -d -o node -g node -m 0750 /data
 VOLUME ["/data"]
 EXPOSE 3001
 CMD ["node", "server.js"]

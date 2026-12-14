@@ -95,6 +95,7 @@ const PUBLIC_ROUTERS = [
 ];
 
 const JWT_ONLY_ROUTERS = [
+  { path: '/api/live-broadcasts', mod: './routes/live-broadcasts', tenancy: true },
   // Stream outputs of the vision mixer: holds stream keys and starts encoders, so session only.
   { path: '/api/stream-out',  mod: './routes/stream-out',   tenancy: true, hiddenBy: 'hideMixer' },
   /*

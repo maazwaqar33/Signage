@@ -389,6 +389,11 @@ app.use((req, res, next) => {
  * with a size decided per upload kind — so the global JSON parser leaves that one path alone.
  */
 const jsonBody = express.json({ limit: '12mb' });
+const liveBroadcastJson = express.json({ limit: '8kb' });
+app.use((req, res, next) => {
+  if (/^\/(?:live-broadcast|api\/live-broadcasts)(?:\/|$)/i.test(req.path)) return liveBroadcastJson(req, res, next);
+  next();
+});
 // Inbound automation hooks are signed over their exact bytes too, and arrive as XML (CAP) as often
 // as JSON — routes/hooks-in.js reads the raw body itself.
 /*
@@ -2473,6 +2478,7 @@ const { PUBLIC_ROUTERS, JWT_ONLY_ROUTERS, AGENCY_ROUTERS } = require('./config/a
 
 // Public device-render endpoints + the memory-heavy preview limiter must be registered
 // BEFORE their parent router mount so the _skipAuth bypass / the limiter fire first.
+require('./live-broadcast/http').mount(app);
 app.get('/api/widgets/:id/render', (req, res, next) => { req._skipAuth = true; next(); });
 app.get('/api/widgets/:id/data.json', (req, res, next) => { req._skipAuth = true; next(); });
 app.get('/api/widgets/:id/queue.json', (req, res, next) => { req._skipAuth = true; next(); }); // "Now serving" widget poll (lib/queue/widget.js)
@@ -3499,7 +3505,7 @@ startWalCheckpointer(require('./db/database').db, config.dbPath);
 
 // Version update indicator: poll GHCR for latest image tag, cache in memory.
 // First poll fires after 30s to let the server stabilize.
-ghcrCheck.startPolling(config.ghcrCheckIntervalHours, VERSION);
+if (process.env.ST_DISABLE_GHCR_POLL !== '1') ghcrCheck.startPolling(config.ghcrCheckIntervalHours, VERSION);
 
 // Graceful shutdown: stop the checkpointer worker (closes its own DB handle) + flush + close.
 let _shuttingDown = false;
@@ -4335,7 +4341,8 @@ app.use(require('./lib/api-errors').apiErrorHandler);
 // reported at boot rather than at the first fenced request.
 try { const f = require('./lib/lan-fence').instanceFence(); if (f) console.log(`[lan-fence] server fence on: ${f.cidrs.length} network(s), scopes ${f.scopes.join(',')}`); } catch (e) { console.warn('[lan-fence] LAN_FENCE could not be read:', e && e.message); }
 
-server.listen(listenPort, '0.0.0.0', () => {
+const bindHost = process.env.ST_BIND_LOOPBACK === '1' ? '127.0.0.1' : '0.0.0.0';
+server.listen(listenPort, bindHost, () => {
   console.log(`
 ╔══════════════════════════════════════════════════╗
 ║       ScreenTinker Server v${VERSION.padEnd(22).slice(0, 22)}║
@@ -4344,7 +4351,7 @@ server.listen(listenPort, '0.0.0.0', () => {
 ║  API:       ${protocol}://localhost:${String(listenPort).padEnd(5)}/api          ║
 ║  SSL:       ${hasSsl ? 'ENABLED ✓' : 'DISABLED (no certs found)'}${hasSsl ? '                       ' : '         '}║
 ║──────────────────────────────────────────────────║
-║  Listening on all interfaces (0.0.0.0)           ║
+║  Listening on ${bindHost.padEnd(33)} ║
 ╚══════════════════════════════════════════════════╝
   `);
 
@@ -4454,7 +4461,7 @@ if (hasSsl) {
     const host = req.headers.host?.replace(`:${config.port}`, `:${config.httpsPort}`) || `localhost:${config.httpsPort}`;
     res.redirect(301, `https://${host}${req.url}`);
   });
-  http.createServer(redirectApp).listen(config.port, '0.0.0.0', () => {
+  http.createServer(redirectApp).listen(config.port, bindHost, () => {
     console.log(`  HTTP redirect: http://localhost:${config.port} → https://localhost:${config.httpsPort}\n`);
   });
 }

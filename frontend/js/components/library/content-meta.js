@@ -13,12 +13,14 @@ import { t } from '../../i18n.js';
 
 export const BUNDLE_MIME = 'application/vnd.screentinker.bundle+zip';
 export const HOLD_MIME = 'application/x-st-hold';
+export const LIVE_BROADCAST_MIME = 'application/x-st-live-broadcast';
 
 export function typeOf(c) {
   const m = c.mime_type || '';
   if (m === HOLD_MIME) return { key: 'hold', label: t('content.type_hold') };
   if (m === 'video/hdmi-in') return { key: 'hdmi', label: t('library.type.hdmi') };
   if (m === 'video/hls' || m === 'video/rtsp') return { key: 'live', label: t('library.type.live') };
+  if (m === LIVE_BROADCAST_MIME) return { key: 'live', label: t('live_broadcast.title') };
   if (m === 'video/youtube') return { key: 'youtube', label: t('content.type_youtube') };
   if (m === BUNDLE_MIME) return { key: 'bundle', label: t('content.type_bundle') };
   const base = m.startsWith('video/') ? 'video' : m.startsWith('audio/') ? 'audio' : 'image';

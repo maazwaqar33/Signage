@@ -126,7 +126,7 @@ router.get('/', (req, res) => {
     // are excluded from the plain uploaded-video bucket and from the web-page bucket.
     case 'video':   sql += " AND c.mime_type LIKE 'video/%' AND c.mime_type NOT IN ('video/youtube','video/hls','video/rtsp','video/hdmi-in')"; break;
     case 'youtube': sql += " AND c.mime_type = 'video/youtube'"; break;
-    case 'live':    sql += " AND c.mime_type IN ('video/hls','video/rtsp')"; break;
+    case 'live':    sql += " AND c.mime_type IN ('video/hls','video/rtsp','application/x-st-live-broadcast')"; break;
     case 'hdmi':    sql += " AND c.mime_type = 'video/hdmi-in'"; break;
     case 'hold':    sql += " AND c.mime_type = 'application/x-st-hold'"; break;
     case 'web':     sql += " AND c.remote_url IS NOT NULL AND c.mime_type NOT IN ('video/youtube','video/hls','video/rtsp','video/hdmi-in','application/x-st-hold')"; break;

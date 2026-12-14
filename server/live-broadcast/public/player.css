@@ -1,0 +1,9 @@
+html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #fff; font: 16px system-ui, sans-serif; overflow: hidden; }
+video, #standby, #fallback-image { position: absolute; inset: 0; width: 100%; height: 100%; }
+video { object-fit: contain; }
+#fallback-image { object-fit: contain; background: #000; }
+video.fill { object-fit: cover; }
+video.stretch { object-fit: fill; }
+#standby { display: grid; place-items: center; background: #000; text-align: center; }
+#audio { position: absolute; right: 1rem; bottom: 1rem; padding: .75rem 1rem; }
+[hidden] { display: none !important; }

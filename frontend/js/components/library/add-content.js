@@ -24,6 +24,7 @@ import { t, tn } from '../../i18n.js';
 import { showToast } from '../toast.js';
 import { openDialog, confirmDialog } from './dialog.js';
 import { mountStockPicker, stockStatus } from '../stock-picker.js';
+import { openLiveBroadcast } from './live-broadcast.js';
 
 const ICONS = {
   upload: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>',
@@ -125,6 +126,7 @@ export function openAddContent(opts) {
     submitting: false,
     canva: null,
     stock: null,
+    liveBroadcast: false,
   };
 
   const isDirty = () => Object.entries(state.forms).some(([k, f]) => Object.entries(f).some(([fk, v]) => {
@@ -167,6 +169,10 @@ export function openAddContent(opts) {
     state.stock = s;
     if (state.view === 'home' && !dlg.closed && (s.enabled || s.setup_hint)) render();
   });
+  api.get('/live-broadcasts/options').then(options => {
+    state.liveBroadcast = Boolean(options.canWrite && options.profiles.length);
+    if (state.liveBroadcast && state.view === 'home' && !dlg.closed) render();
+  }).catch(() => {});
 
   /*
    * 3.0 soft lock: name the plan on a source this account's plan does not include, BEFORE the form,
@@ -187,6 +193,7 @@ export function openAddContent(opts) {
       { key: 'youtube', icon: ICONS.youtube, title: t('library.add.src_youtube'), desc: t('library.add.src_youtube_desc') },
       { key: 'doc', icon: ICONS.doc, title: t('library.add.src_doc'), desc: t('library.add.src_doc_desc') },
       { key: 'stream', icon: ICONS.stream, title: t('library.add.src_stream'), desc: t('library.add.src_stream_desc') },
+      ...(state.liveBroadcast ? [{ key: 'live-broadcast', icon: ICONS.stream, title: t('live_broadcast.title'), desc: t('live_broadcast.description') }] : []),
       { key: 'onvif', icon: ICONS.onvif, title: t('onvif.src_title'), desc: t('onvif.src_desc') },
       { key: 'hdmi', icon: ICONS.hdmi, title: t('library.add.src_hdmi'), desc: t('library.add.src_hdmi_desc') },
     ];
@@ -292,6 +299,13 @@ export function openAddContent(opts) {
     });
     b.querySelectorAll('[data-source]').forEach((el) => el.addEventListener('click', () => {
       if (el.dataset.source === 'migrate') { dlg.close(); window.location.hash = '#/migrate'; return; }
+      if (el.dataset.source === 'live-broadcast') {
+        void openLiveBroadcast({
+          folderId: state.dest.folderId,
+          onSaved: item => { dlg.close(); opts.onCreated?.(item); },
+        });
+        return;
+      }
       go(el.dataset.source);
     }));
     b.querySelector('[data-act="change-dest"]').addEventListener('click', () => { state.returnTo = 'home'; go('dest'); });

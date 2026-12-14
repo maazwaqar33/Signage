@@ -55,3 +55,6 @@ video
 .vscode
 .idea
 .DS_Store
+.upstream-*
+live-broadcast
+docker/live-broadcast/profiles.local.json
