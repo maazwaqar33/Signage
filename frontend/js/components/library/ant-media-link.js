@@ -1,5 +1,15 @@
 const STREAM_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
+// True when the text has the shape of an Ant Media playback link (an HTTPS play page or a WSS
+// signaling address). It only decides which form path to take; resolveAntMediaLink still validates
+// the link and ties it to an approved server profile.
+export function looksLikeAntMediaLink(value) {
+  let link;
+  try { link = new URL(String(value || '').trim()); } catch { return false; }
+  return (link.protocol === 'https:' && /^\/[A-Za-z0-9_-]+\/(?:play|player)\.html$/.test(link.pathname)) ||
+    (link.protocol === 'wss:' && /^\/[A-Za-z0-9_-]+\/websocket\/?$/.test(link.pathname));
+}
+
 export function resolveAntMediaLink(value, profiles) {
   let link;
   try { link = new URL(value.trim()); } catch { return { error: 'invalid_link' }; }

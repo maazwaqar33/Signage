@@ -21,6 +21,15 @@
    `ST_LIVE_AMS_SECRET_PROTECTED` or the profile's named variable. The broker creates an HS256 play JWT
    with `streamId`, `type` and a 90-second `exp`. Separate publisher auth and REST credentials.
    [JWT stream security](https://docs.antmedia.io/guides/stream-security/jwt-stream-security-filter/).
+   Or paste the same kind of link into **Add content → Live stream**: a play link such as
+   `https://ams.example.test:5443/live/play.html?id=demo` (or a `wss://…/websocket?streamId=demo` address)
+   is saved as a WebRTC Live Broadcast item when its host and application match an approved profile.
+   Any other host is refused, so the operator's profile file stays the only list of allowed servers.
+   Playback needs ScreenTinker itself to be served over HTTPS (`SSL_CERT` and `SSL_KEY`, or a TLS proxy).
+   Use the hostname that appears in the Ant Media server's TLS certificate, not its IP address. Browsers and
+   Android WebViews check the certificate name against the address they connect to, so a link such as
+   `https://192.168.1.50:5443/...` fails with a certificate name error when the certificate only lists
+   `ams.example.test`. On a LAN, point that hostname at the server with internal DNS instead.
    In the Content Library, use **Live Broadcast → Ant Media playback link → Use link** to fill the
    approved profile, application and stream ID from a link such as
    `https://ams.example.test:5443/live/play.html?id=demo`.

@@ -17,6 +17,20 @@ test('Ant Media link import accepts WebRTC for an approved application only', as
   assert.deepEqual(resolveAntMediaLink('https://ams.example.test:5443/live/play.html?name=demo_1&id=another', profiles), { error: 'invalid_link' });
 });
 
+test('Live stream form detects Ant Media links and the reported QA link resolves to its profile', async () => {
+  const { looksLikeAntMediaLink, resolveAntMediaLink } = await import('../../frontend/js/components/library/ant-media-link.js');
+  const link = 'https://ams.example.test:5443/WebRTCAppEE/play.html?id=sports&playOrder=webrtc';
+  assert.equal(looksLikeAntMediaLink(link), true);
+  assert.equal(looksLikeAntMediaLink('wss://ams.example.test:5443/WebRTCAppEE/websocket?streamId=sports'), true);
+  for (const other of ['https://example.test/live/channel.m3u8', 'rtsp://10.0.0.5/stream', 'https://example.test/video.mp4',
+    'http://ams.example.test:5080/live/play.html?id=demo', 'not a link', '']) {
+    assert.equal(looksLikeAntMediaLink(other), false, other);
+  }
+  const profiles = [{ id: 'qa', origin: 'https://ams.example.test:5443', applications: ['WebRTCAppEE'] }];
+  assert.deepEqual(resolveAntMediaLink(link, profiles), { profileId: 'qa', application: 'WebRTCAppEE', streamId: 'sports' });
+  assert.deepEqual(resolveAntMediaLink(link, []), { error: 'link_profile' });
+});
+
 const profile = { id: 'qa', origin: 'https://ams.example.test:5443', applications: ['live'],
   hls: true, iceServers: [] };
 const input = { name: '  Demo  ', application: 'live', streamId: 'stream_1', protocol: 'auto',

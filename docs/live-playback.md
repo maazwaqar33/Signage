@@ -73,6 +73,13 @@ This gating happens server-side in the device socket, per transport, so the same
 an RTSP camera and still play correctly on a Tizen TV in the same workspace (that TV just skips the
 RTSP item).
 
+## Ant Media WebRTC links
+
+An Ant Media play link (`https://host:5443/app/play.html?id=stream`) pasted into **Add content → Live
+stream** is added as a Live Broadcast item and played over WebRTC, unlike HLS and RTSP links, which the
+screen opens directly. The server operator must first approve the Ant Media host and application in a
+Live Broadcast profile. See [ANT_MEDIA_SETUP.md](../ANT_MEDIA_SETUP.md). It plays on web and Android players.
+
 ## RTSPS (RTSP over TLS)
 
 `rtsps://` encrypts the camera connection, picture and login included. UniFi Protect's share links are

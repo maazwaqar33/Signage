@@ -25,6 +25,7 @@ import { showToast } from '../toast.js';
 import { openDialog, confirmDialog } from './dialog.js';
 import { mountStockPicker, stockStatus } from '../stock-picker.js';
 import { openLiveBroadcast } from './live-broadcast.js';
+import { looksLikeAntMediaLink, resolveAntMediaLink } from './ant-media-link.js';
 
 const ICONS = {
   upload: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>',
@@ -515,7 +516,7 @@ export function openAddContent(opts) {
     dlg.body.innerHTML = `
       ${formHead(t('library.add.src_stream'))}
       <form novalidate aria-labelledby="libFormTitle">
-        ${field('libStream', t('library.add.stream_label'), f.url, { placeholder: 'https://…/live.m3u8  ·  rtsp(s)://camera.local/stream', required: true, inputmode: 'url', help: esc(t('content.hls_desc')) })}
+        ${field('libStream', t('library.add.stream_label'), f.url, { placeholder: 'https://…/live.m3u8  ·  rtsp(s)://camera.local/stream  ·  https://ams.example/live/play.html?id=demo', required: true, inputmode: 'url', help: `${esc(t('content.hls_desc'))} ${esc(t('library.add.stream_ams_help'))}` })}
         <div class="lib-field" id="libStreamTlsRow" ${/^rtsps:/i.test(String(f.url || '').trim()) ? '' : 'hidden'}>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
             <input type="checkbox" id="libStreamSelfSigned" ${f.selfSigned ? 'checked' : ''} style="width:auto;margin:0" aria-describedby="libStreamSelfSigned-help">
@@ -532,16 +533,49 @@ export function openAddContent(opts) {
     const urlIn = b.querySelector('#libStream'), nameIn = b.querySelector('#libStreamName');
     const tlsRow = b.querySelector('#libStreamTlsRow'), selfSignedIn = b.querySelector('#libStreamSelfSigned');
     urlIn.addEventListener('input', () => { f.url = urlIn.value; setErr('libStream', ''); tlsRow.hidden = !/^rtsps:/i.test(f.url.trim()); });
-    urlIn.addEventListener('change', () => { const u = parseUrl(urlIn.value); if (u && !f.name) { f.name = lastSegment(u) || ''; nameIn.value = f.name; } });
+    urlIn.addEventListener('change', () => {
+      const u = parseUrl(urlIn.value);
+      if (!u || f.name) return;
+      // An Ant Media play link ends in "play.html", which names nothing: use its stream ID instead.
+      const streamId = looksLikeAntMediaLink(urlIn.value) ? (u.searchParams.get('id') || u.searchParams.get('name') || u.searchParams.get('streamId')) : '';
+      f.name = streamId || lastSegment(u) || '';
+      nameIn.value = f.name;
+    });
     selfSignedIn.addEventListener('change', () => { f.selfSigned = selfSignedIn.checked; });
     nameIn.addEventListener('input', () => { f.name = nameIn.value; });
     wireForm((form) => {
+      if (looksLikeAntMediaLink(f.url)) {
+        return submitting(form, async () => {
+          const item = await addAntMediaBroadcast(f);
+          done(item, 'stream', t('library.add.stream_ams_added'));
+        });
+      }
       if (!liveKind(f.url)) return setErr('libStream', t('library.add.err_stream'));
       return submitting(form, async () => {
         const rtsps = /^rtsps:/i.test(f.url.trim());
         const item = await api.addHlsContent(f.url.trim(), (f.name || '').trim(), state.dest.folderId, { tls_self_signed: rtsps && !!f.selfSigned });
         done(item, 'stream', t('content.toast.hls_added'));
       });
+    });
+  }
+
+  /*
+   * An Ant Media playback link pasted into Live stream becomes a Live Broadcast item (WebRTC through
+   * the Ant Media SDK, see server/live-broadcast/). The link only selects a server the operator has
+   * already approved in a profile; a link to any other host is refused here and again by the server.
+   */
+  async function addAntMediaBroadcast(f) {
+    const options = await api.get('/live-broadcasts/options');
+    if (!options.profiles.length) throw new Error(t('live_broadcast.not_configured'));
+    if (!options.canWrite) throw new Error(t('library.add.err_ams_role'));
+    const link = resolveAntMediaLink(f.url, options.profiles);
+    if (link.error) throw new Error(t('live_broadcast.' + link.error));
+    return api.post('/live-broadcasts', {
+      name: (f.name || '').trim() || link.streamId,
+      profileId: link.profileId, application: link.application, streamId: link.streamId,
+      protocol: 'webrtc', display: 'fit', volume: 100, audio: false, reconnect: true,
+      hlsFallback: false, adaptive: false, fallbackImageId: null,
+      folder_id: state.dest.folderId,
     });
   }
 

@@ -1,5 +1,13 @@
 import { recovery } from './recovery.mjs';
 
+// The Ant Media SDK's browser bundle registers a video-effects plugin on every adaptor, and its
+// constructor calls MediaPipe's SelfieSegmentation (a script Ant Media's own pages load from a CDN).
+// Playback never uses effects and this page's CSP forbids the CDN, so without an inert stand-in the
+// adaptor throws before it opens the signaling socket and no WebRTC stream can start.
+if (!globalThis.SelfieSegmentation) {
+  globalThis.SelfieSegmentation = class { setOptions() {} onResults() {} close() {} };
+}
+
 const video = document.getElementById('video');
 const standby = document.getElementById('standby');
 const audio = document.getElementById('audio');
@@ -178,7 +186,9 @@ function connect(protocol, config, events) {
       lastTime = video.currentTime;
       events.playing();
     }
-    if (performance.now() - lastProgress > 15_000) events.failed('stall');
+    // The first frame may follow a slow signaling server, so allow longer before any frame has played.
+    const firstFrame = lastFrames === -1 && lastTime === -1;
+    if (performance.now() - lastProgress > (firstFrame ? 30_000 : 15_000)) events.failed('stall');
   }, 1000);
   const mediaStopped = () => events.failed('media');
   video.addEventListener('error', mediaStopped);

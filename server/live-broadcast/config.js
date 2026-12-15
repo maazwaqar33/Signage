@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const net = require('node:net');
 const jwt = require('jsonwebtoken');
 
 const MIME = 'application/x-st-live-broadcast';
@@ -30,6 +31,11 @@ function loadProfiles(env = process.env) {
     if (!endpoint || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password ||
         endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
       throw new Error('Live broadcast profile requires an HTTPS origin');
+    }
+    if (net.isIP(endpoint.hostname.replace(/^\[|\]$/g, ''))) {
+      // Browsers and WebViews check the certificate name against the address they connect to.
+      console.warn('[live-broadcast] profile ' + row.id + ' uses the IP address ' + endpoint.hostname +
+        '; its TLS certificate must list that address or playback will fail. Prefer the certificate\'s hostname.');
     }
     if (!['jwt', 'network'].includes(row.authentication)) throw new Error('Invalid live broadcast authentication');
     const key = typeof row.jwtSecretEnv === 'string' && /^ST_LIVE_AMS_SECRET_[A-Z0-9_]+$/.test(row.jwtSecretEnv)
